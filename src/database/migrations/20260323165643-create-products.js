@@ -28,12 +28,12 @@ module.exports = {
       },
 
       cost_price: {
-        type: Sequelize.DECIMAL,
+        type: Sequelize.DECIMAL(10, 2),
         allowNull: true,
       },
 
       sale_price: {
-        type: Sequelize.DECIMAL,
+        type: Sequelize.DECIMAL(10, 2),
         allowNull: true,
       },
 
