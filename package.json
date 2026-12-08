@@ -20,9 +20,7 @@
     "mysql2": "^3.19.1",
     "sequelize": "^6.37.8",
     "swagger-jsdoc": "^6.3.0",
-    "swagger-ui-express": "^5.0.1"
-  },
-  "devDependencies": {
+    "swagger-ui-express": "^5.0.1",
     "sequelize-cli": "^6.6.5"
   }
 }
