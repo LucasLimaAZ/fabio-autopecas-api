@@ -1,5 +1,5 @@
-const categoryRepository = require("../repositories/categoryRepository");
-const productRepository = require("../repositories/productRepository");
+const categoryRepository = require("../repositories/CategoryRepository");
+const productRepository = require("../repositories/ProductRepository");
 
 class CategoryService {
   async create(data) {

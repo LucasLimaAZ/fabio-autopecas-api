@@ -1,6 +1,6 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const userRepository = require("../repositories/userRepository");
+const userRepository = require("../repositories/UserRepository");
 
 class AuthService {
   async login({ email, password }) {

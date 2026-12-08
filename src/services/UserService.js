@@ -1,5 +1,5 @@
 const bcrypt = require("bcrypt");
-const userRepository = require("../repositories/userRepository");
+const userRepository = require("../repositories/UserRepository");
 
 class UserService {
   async create({ name, email, password }) {
