@@ -286,34 +286,22 @@ module.exports = {
       );
 
       const refs = products.map((product) => product[1]);
-      const [existingProducts] = await queryInterface.sequelize.query(
-        "SELECT ref FROM products WHERE ref IN (:refs)",
+      const [existingVariants] = await queryInterface.sequelize.query(
+        "SELECT reference FROM product_variant WHERE reference IN (:refs)",
         { replacements: { refs }, transaction },
       );
       const existingRefs = new Set(
-        existingProducts.map((product) => product.ref),
+        existingVariants.map((variant) => variant.reference),
       );
       const now = new Date();
       const productsToInsert = products
         .filter((product) => !existingRefs.has(product[1]))
         .map(
-          ([
+          ([name, , notes, , , , minimum_amount, category]) => ({
             name,
-            ref,
             notes,
-            cost_price,
-            sale_price,
-            amount,
             minimum_amount,
-            category,
-          ]) => ({
-            name,
-            ref,
-            notes,
-            cost_price,
-            sale_price,
-            amount,
-            minimum_amount,
+            minimum_stock_scope: "product",
             category_id: categoryIds.get(category),
             createdAt: now,
             updatedAt: now,
@@ -325,14 +313,48 @@ module.exports = {
           transaction,
         });
       }
+
+      const productNames = products.map((product) => product[0]);
+      const [productRows] = await queryInterface.sequelize.query(
+        "SELECT id, name FROM products WHERE name IN (:names)",
+        { replacements: { names: productNames }, transaction },
+      );
+      const productIds = new Map(
+        productRows.map((product) => [product.name, product.id]),
+      );
+      const variantsToInsert = products
+        .filter((product) => !existingRefs.has(product[1]))
+        .map(
+          ([name, reference, , cost_price, sale_price, amount]) => ({
+            product_id: productIds.get(name),
+            reference,
+            cost_price,
+            sale_price,
+            amount,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        );
+
+      if (variantsToInsert.length > 0) {
+        await queryInterface.bulkInsert("product_variant", variantsToInsert, {
+          transaction,
+        });
+      }
     });
   },
 
   async down(queryInterface, Sequelize) {
-    await queryInterface.bulkDelete("products", {
-      ref: {
-        [Sequelize.Op.in]: products.map((product) => product[1]),
-      },
-    });
+    const refs = products.map((product) => product[1]);
+    const [variants] = await queryInterface.sequelize.query(
+      "SELECT product_id FROM product_variant WHERE reference IN (:refs)",
+      { replacements: { refs } },
+    );
+    const productIds = [...new Set(variants.map((variant) => variant.product_id))];
+    if (productIds.length > 0) {
+      await queryInterface.bulkDelete("products", {
+        id: { [Sequelize.Op.in]: productIds },
+      });
+    }
   },
 };

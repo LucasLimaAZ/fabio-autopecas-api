@@ -100,26 +100,26 @@ module.exports = {
       const refs = [
         ...new Set(salesSeed.flatMap((sale) => sale.items.map(([ref]) => ref))),
       ];
-      const [productRows] = await queryInterface.sequelize.query(
-        "SELECT id, ref, sale_price FROM products WHERE ref IN (:refs)",
+      const [variantRows] = await queryInterface.sequelize.query(
+        "SELECT id, product_id, reference, sale_price FROM product_variant WHERE reference IN (:refs)",
         { replacements: { refs }, transaction },
       );
 
-      const productsByRef = new Map(
-        productRows.map((product) => [product.ref, product]),
+      const variantsByRef = new Map(
+        variantRows.map((variant) => [variant.reference, variant]),
       );
 
       for (const seed of salesSeed) {
         let totalCents = 0;
 
         for (const [ref, quantity] of seed.items) {
-          const product = productsByRef.get(ref);
-          if (!product) {
+          const variant = variantsByRef.get(ref);
+          if (!variant) {
             throw new Error(
               `Produto necessário para o seeder não encontrado: ${ref}`,
             );
           }
-          totalCents += Math.round(Number(product.sale_price) * 100) * quantity;
+          totalCents += Math.round(Number(variant.sale_price) * 100) * quantity;
         }
 
         await queryInterface.bulkInsert(
@@ -150,12 +150,13 @@ module.exports = {
 
         const saleId = saleRows[0].id;
         const saleItems = seed.items.map(([ref, quantity]) => {
-          const product = productsByRef.get(ref);
-          const unitPriceCents = Math.round(Number(product.sale_price) * 100);
+          const variant = variantsByRef.get(ref);
+          const unitPriceCents = Math.round(Number(variant.sale_price) * 100);
 
           return {
             sale_id: saleId,
-            product_id: product.id,
+            product_id: variant.product_id,
+            product_variant_id: variant.id,
             quantity,
             unit_price: (unitPriceCents / 100).toFixed(2),
             subtotal: ((unitPriceCents * quantity) / 100).toFixed(2),

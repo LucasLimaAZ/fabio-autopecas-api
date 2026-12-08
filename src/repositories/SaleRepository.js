@@ -1,4 +1,10 @@
-const { Sale, SaleItem, Product, User } = require("../database/models");
+const {
+  Sale,
+  SaleItem,
+  Product,
+  ProductVariant,
+  User,
+} = require("../database/models");
 
 class SaleRepository {
   async create(data, options) {
@@ -17,7 +23,10 @@ class SaleRepository {
         {
           model: SaleItem,
           as: "items",
-          include: [{ model: Product, as: "product" }],
+          include: [
+            { model: Product, as: "product" },
+            { model: ProductVariant, as: "variant" },
+          ],
         },
       ],
     });
@@ -34,7 +43,10 @@ class SaleRepository {
         {
           model: SaleItem,
           as: "items",
-          include: [{ model: Product, as: "product" }],
+          include: [
+            { model: Product, as: "product" },
+            { model: ProductVariant, as: "variant" },
+          ],
         },
       ],
     });

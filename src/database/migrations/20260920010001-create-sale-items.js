@@ -23,6 +23,13 @@ module.exports = {
         onUpdate: "CASCADE",
         onDelete: "RESTRICT",
       },
+      product_variant_id: {
+        type: Sequelize.INTEGER,
+        allowNull: false,
+        references: { model: "product_variant", key: "id" },
+        onUpdate: "CASCADE",
+        onDelete: "RESTRICT",
+      },
       quantity: {
         type: Sequelize.INTEGER,
         allowNull: false,

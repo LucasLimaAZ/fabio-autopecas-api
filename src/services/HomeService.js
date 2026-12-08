@@ -1,5 +1,11 @@
-const { Product, Sale, SaleItem, sequelize } = require("../database/models");
+const {
+  Product,
+  ProductVariant,
+  Sale,
+  SaleItem,
+} = require("../database/models");
 const { Op } = require("sequelize");
+const productRepository = require("../repositories/ProductRepository");
 
 class HomeService {
   formatDate(date) {
@@ -22,29 +28,7 @@ class HomeService {
         Sale.count({
           where: { sale_date: todayDate },
         }),
-        Product.findAll({
-          where: {
-            status: "active",
-            [sequelize.Sequelize.Op.and]: sequelize.literal(
-              "amount < minimum_amount",
-            ),
-          },
-          attributes: [
-            "id",
-            "name",
-            "ref",
-            "amount",
-            "minimum_amount",
-            "category_id",
-            "sale_price",
-          ],
-          order: [
-            ["amount", "ASC"],
-            ["minimum_amount", "DESC"],
-            ["name", "ASC"],
-          ],
-          limit: 5,
-        }),
+        productRepository.findLowStock(),
         Sale.findAll({
           where: {
             sale_date: {
@@ -58,18 +42,8 @@ class HomeService {
               as: "items",
               attributes: ["quantity", "subtotal"],
               include: [
-                {
-                  model: Product,
-                  as: "product",
-                  attributes: [
-                    "id",
-                    "name",
-                    "ref",
-                    "category_id",
-                    "amount",
-                    "sale_price",
-                  ],
-                },
+                { model: Product, as: "product" },
+                { model: ProductVariant, as: "variant" },
               ],
             },
           ],
@@ -95,10 +69,10 @@ class HomeService {
           productSales.set(productId, {
             product_id: productId,
             name: item.product.name,
-            ref: item.product.ref,
+            ref: item.variant?.reference,
             category_id: item.product.category_id,
-            amount: item.product.amount,
-            sale_price: item.product.sale_price,
+            amount: item.variant?.amount,
+            sale_price: item.variant?.sale_price,
             total_quantity: quantity,
             total_amount: subtotal,
           });
@@ -110,7 +84,7 @@ class HomeService {
       .map((product) => ({
         ...product,
         sale_price:
-          product.sale_price !== null
+          product.sale_price !== null && product.sale_price !== undefined
             ? Number(product.sale_price).toFixed(2)
             : null,
         total_amount: Number(product.total_amount).toFixed(2),
@@ -125,24 +99,17 @@ class HomeService {
 
     return {
       totalSalesToday,
-      lowStockProducts: lowStockProducts.map((product) => {
-        const amount = Number(product.amount);
-        const minimumAmount = Number(product.minimum_amount);
-
-        return {
-          id: product.id,
-          name: product.name,
-          ref: product.ref,
-          category_id: product.category_id,
-          amount,
-          minimum_amount: minimumAmount,
-          missing_amount: Math.max(minimumAmount - amount, 0),
-          sale_price:
-            product.sale_price !== null
-              ? Number(product.sale_price).toFixed(2)
-              : null,
-        };
-      }),
+      lowStockProducts: lowStockProducts.slice(0, 5).map((product) => ({
+        id: product.id,
+        name: product.name,
+        ref: product.variant?.reference || null,
+        category_id: product.category_id,
+        amount: Number(product.amount),
+        minimum_amount: Number(product.minimum_amount),
+        missing_amount: Number(product.missing_amount),
+        minimum_stock_scope: product.minimum_stock_scope,
+        variant: product.variant || null,
+      })),
       topSellingProducts,
       topSellingPeriod: {
         startDate: monthStartDate,

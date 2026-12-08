@@ -1,11 +1,13 @@
 const {
   Product,
+  ProductVariant,
   Sale,
   User,
   SaleItem,
   sequelize,
 } = require("../database/models");
 const saleRepository = require("../repositories/SaleRepository");
+const productRepository = require("../repositories/ProductRepository");
 const { Op } = require("sequelize");
 
 class SaleService {
@@ -95,7 +97,10 @@ class SaleService {
         {
           model: SaleItem,
           as: "items",
-          include: [{ model: Product, as: "product" }],
+          include: [
+            { model: Product, as: "product" },
+            { model: ProductVariant, as: "variant" },
+          ],
         },
       ],
       order: [
@@ -121,7 +126,8 @@ class SaleService {
           sale_date: sale.sale_date,
           product_id: Number(item.product.id),
           product_name: item.product.name,
-          ref: item.product.ref,
+          ref: item.variant?.reference,
+          product_variant_id: item.variant?.id,
           category_id: item.product.category_id,
           quantity: Number(item.quantity || 0),
           unit_price: item.unit_price,
@@ -167,7 +173,10 @@ class SaleService {
         {
           model: SaleItem,
           as: "items",
-          include: [{ model: Product, as: "product" }],
+          include: [
+            { model: Product, as: "product" },
+            { model: ProductVariant, as: "variant" },
+          ],
         },
       ],
     });
@@ -184,7 +193,7 @@ class SaleService {
           (productMap.set(productId, {
             product_id: productId,
             product_name: item.product.name,
-            ref: item.product.ref,
+            ref: item.variant?.reference,
             category_id: item.product.category_id,
             total_quantity: 0,
             total_amount: 0,
@@ -290,9 +299,9 @@ class SaleService {
       }
 
       for (const item of sale.items) {
-        await Product.increment(
+        await ProductVariant.increment(
           { amount: item.quantity },
-          { where: { id: item.product_id }, transaction },
+          { where: { id: item.product_variant_id }, transaction },
         );
       }
 
@@ -324,9 +333,9 @@ class SaleService {
       }
 
       for (const item of sale.items) {
-        await Product.increment(
+        await ProductVariant.increment(
           { amount: item.quantity },
-          { where: { id: item.product_id }, transaction },
+          { where: { id: item.product_variant_id }, transaction },
         );
       }
 
@@ -343,12 +352,12 @@ class SaleService {
         item.unit_price ?? item.price ?? item.value ?? item.valor;
       const key =
         normalizedUnitPrice !== undefined && normalizedUnitPrice !== null
-          ? `${item.product_id}:${Number(normalizedUnitPrice).toFixed(2)}`
-          : `${item.product_id}`;
+          ? `${item.product_variant_id}:${Number(normalizedUnitPrice).toFixed(2)}`
+          : `${item.product_variant_id}`;
 
       if (!groupedItems.has(key)) {
         groupedItems.set(key, {
-          product_id: item.product_id,
+          product_variant_id: item.product_variant_id,
           quantity: 0,
           unit_price:
             normalizedUnitPrice !== undefined && normalizedUnitPrice !== null
@@ -365,26 +374,33 @@ class SaleService {
     const now = new Date();
 
     for (const groupedItem of [...groupedItems.values()].sort(
-      (first, second) => first.product_id - second.product_id,
+      (first, second) => first.product_variant_id - second.product_variant_id,
     )) {
-      const product = await Product.findByPk(groupedItem.product_id, {
-        transaction,
-        lock: transaction.LOCK.UPDATE,
-      });
+      const variant = await ProductVariant.findByPk(
+        groupedItem.product_variant_id,
+        {
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+          include: [{ model: Product, as: "product" }],
+        },
+      );
 
-      if (!product) {
-        const error = new Error(`Product ${groupedItem.product_id} not found`);
+      if (!variant || !variant.product) {
+        const error = new Error(
+          `Product variant ${groupedItem.product_variant_id} not found`,
+        );
         error.name = "ValidationError";
         throw error;
       }
+      const product = variant.product;
       if (product.status === "archived") {
         const error = new Error(`Product ${product.name} is archived`);
         error.name = "ValidationError";
         throw error;
       }
-      if (product.amount < groupedItem.quantity) {
+      if (variant.amount < groupedItem.quantity) {
         const error = new Error(
-          `Insufficient stock for product ${product.name}. Available: ${product.amount}; requested: ${groupedItem.quantity}`,
+          `Insufficient stock for product ${product.name} (${variant.reference}). Available: ${variant.amount}; requested: ${groupedItem.quantity}`,
         );
         error.name = "InsufficientStockError";
         throw error;
@@ -393,7 +409,7 @@ class SaleService {
       const effectiveUnitPrice =
         groupedItem.unit_price !== undefined
           ? groupedItem.unit_price
-          : product.sale_price;
+          : variant.sale_price;
 
       if (effectiveUnitPrice === null || effectiveUnitPrice === undefined) {
         const error = new Error(
@@ -415,10 +431,11 @@ class SaleService {
       const unitPriceInCents = Math.round(normalizedUnitPrice * 100);
       const subtotalInCents = unitPriceInCents * groupedItem.quantity;
       totalInCents += subtotalInCents;
-      product.amount -= groupedItem.quantity;
-      await product.save({ transaction });
+      variant.amount -= groupedItem.quantity;
+      await variant.save({ transaction });
       saleItems.push({
         product_id: product.id,
+        product_variant_id: variant.id,
         quantity: groupedItem.quantity,
         unit_price: (unitPriceInCents / 100).toFixed(2),
         subtotal: (subtotalInCents / 100).toFixed(2),
@@ -505,13 +522,13 @@ class SaleService {
     for (const item of items) {
       if (
         !item ||
-        !Number.isInteger(Number(item.product_id)) ||
-        Number(item.product_id) < 1 ||
+        !Number.isInteger(Number(item.product_variant_id)) ||
+        Number(item.product_variant_id) < 1 ||
         !Number.isInteger(Number(item.quantity)) ||
         Number(item.quantity) < 1
       ) {
         const error = new Error(
-          "Each item must have a valid product_id and a positive integer quantity",
+          "Each item must have a valid product_variant_id and a positive integer quantity",
         );
         error.name = "ValidationError";
         throw error;
@@ -537,7 +554,7 @@ class SaleService {
         item.unit_price = numericUnitPrice;
       }
 
-      item.product_id = Number(item.product_id);
+      item.product_variant_id = Number(item.product_variant_id);
       item.quantity = Number(item.quantity);
     }
   }
@@ -572,35 +589,10 @@ class SaleService {
   }
 
   async getLowStockProducts() {
-    const products = await Product.findAll({
-      where: {
-        [Op.and]: sequelize.literal("amount < minimum_amount"),
-      },
-      order: [
-        ["amount", "ASC"],
-        ["minimum_amount", "DESC"],
-        ["name", "ASC"],
-      ],
-    });
-
-    const items = products.map((product) => {
-      const record =
-        typeof product.get === "function"
-          ? product.get({ plain: true })
-          : { ...product };
-      const amount = Number(record.amount);
-      const minimumAmount = Number(record.minimum_amount);
-
-      return {
-        ...record,
-        amount,
-        minimum_amount: minimumAmount,
-        missing_amount: Math.max(minimumAmount - amount, 0),
-      };
-    });
+    const items = await productRepository.findLowStock();
 
     return {
-      totalProducts: items.length,
+      totalProducts: new Set(items.map((item) => item.id)).size,
       items,
     };
   }

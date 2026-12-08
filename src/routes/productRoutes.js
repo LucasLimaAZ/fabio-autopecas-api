@@ -135,7 +135,7 @@ router.get("/search", authMiddleware, productController.search);
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Produtos com amount menor que minimum_amount
+ *         description: Estoque abaixo do mínimo conforme minimum_stock_scope
  *         content:
  *           application/json:
  *             schema:

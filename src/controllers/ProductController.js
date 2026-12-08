@@ -5,36 +5,36 @@ class ProductController {
     try {
       const {
         name,
-        ref,
         notes,
-        cost_price,
-        sale_price,
-        amount,
         minimum_amount,
+        minimum_stock_scope,
         category_id,
+        variants,
       } = req.body;
 
-      if (!name || !ref || !category_id) {
+      if (!name || !category_id) {
         return res.status(400).json({
-          error: "name, ref and category_id are required",
+          error: "name and category_id are required",
         });
       }
 
       const data = {
         name,
-        ref,
         notes,
-        cost_price,
-        sale_price,
-        amount,
         minimum_amount,
+        minimum_stock_scope,
         category_id,
+        variants,
       };
 
       const product = await productService.create(data);
 
       return res.status(201).json(product);
     } catch (error) {
+      if (error.name === "ValidationError") {
+        return res.status(400).json({ error: error.message });
+      }
+
       return res.status(500).json({
         error: error.message || "Internal server error",
       });
@@ -110,25 +110,23 @@ class ProductController {
 
       const {
         name,
-        ref,
         notes,
-        cost_price,
-        sale_price,
-        amount,
         minimum_amount,
+        minimum_stock_scope,
         category_id,
+        variants,
       } = req.body;
 
-      const data = {
-        name,
-        ref,
-        notes,
-        cost_price,
-        sale_price,
-        amount,
-        minimum_amount,
-        category_id,
-      };
+      const data = Object.fromEntries(
+        Object.entries({
+          name,
+          notes,
+          minimum_amount,
+          minimum_stock_scope,
+          category_id,
+          variants,
+        }).filter(([, value]) => value !== undefined),
+      );
 
       const product = await productService.update(id, data);
 

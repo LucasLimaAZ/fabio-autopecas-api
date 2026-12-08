@@ -13,6 +13,10 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: "product_id",
         as: "product",
       });
+      SaleItem.belongsTo(models.ProductVariant, {
+        foreignKey: "product_variant_id",
+        as: "variant",
+      });
     }
   }
 
@@ -23,6 +27,10 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
       product_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+      },
+      product_variant_id: {
         type: DataTypes.INTEGER,
         allowNull: false,
       },

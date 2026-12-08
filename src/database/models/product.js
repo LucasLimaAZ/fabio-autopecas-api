@@ -15,6 +15,11 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: "product_id",
         as: "saleItems",
       });
+      Product.hasMany(models.ProductVariant, {
+        foreignKey: "product_id",
+        as: "variants",
+        onDelete: "CASCADE",
+      });
     }
   }
 
@@ -25,40 +30,9 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
 
-      ref: {
-        type: DataTypes.STRING,
-        allowNull: false,
-        unique: true,
-      },
-
       notes: {
         type: DataTypes.TEXT,
         allowNull: true,
-      },
-
-      cost_price: {
-        type: DataTypes.DECIMAL(10, 2),
-        allowNull: true,
-        validate: {
-          min: 0,
-        },
-      },
-
-      sale_price: {
-        type: DataTypes.DECIMAL(10, 2),
-        allowNull: true,
-        validate: {
-          min: 0,
-        },
-      },
-
-      amount: {
-        type: DataTypes.INTEGER,
-        allowNull: false,
-        defaultValue: 0,
-        validate: {
-          min: 0,
-        },
       },
 
       minimum_amount: {
@@ -67,6 +41,15 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: 0,
         validate: {
           min: 0,
+        },
+      },
+
+      minimum_stock_scope: {
+        type: DataTypes.ENUM("product", "variant"),
+        allowNull: false,
+        defaultValue: "product",
+        validate: {
+          isIn: [["product", "variant"]],
         },
       },
 

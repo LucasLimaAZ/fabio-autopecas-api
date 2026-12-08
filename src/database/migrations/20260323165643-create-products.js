@@ -16,37 +16,21 @@ module.exports = {
         allowNull: false,
       },
 
-      ref: {
-        type: Sequelize.STRING,
-        allowNull: false,
-        unique: true,
-      },
-
       notes: {
         type: Sequelize.TEXT,
         allowNull: true,
-      },
-
-      cost_price: {
-        type: Sequelize.DECIMAL(10, 2),
-        allowNull: true,
-      },
-
-      sale_price: {
-        type: Sequelize.DECIMAL(10, 2),
-        allowNull: true,
-      },
-
-      amount: {
-        type: Sequelize.INTEGER,
-        allowNull: false,
-        defaultValue: 0,
       },
 
       minimum_amount: {
         type: Sequelize.INTEGER,
         allowNull: false,
         defaultValue: 0,
+      },
+
+      minimum_stock_scope: {
+        type: Sequelize.ENUM("product", "variant"),
+        allowNull: false,
+        defaultValue: "product",
       },
 
       category_id: {
@@ -72,7 +56,7 @@ module.exports = {
     });
   },
 
-  async down(queryInterface, Sequelize) {
+  async down(queryInterface) {
     await queryInterface.dropTable("products");
   },
 };
